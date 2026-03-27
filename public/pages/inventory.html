@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Inventory</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+
+<h2>Add Inventory</h2>
+
+<select id="product"></select>
+<input type="number" id="quantity" placeholder="Quantity">
+<input type="number" id="price" placeholder="Price">
+<button onclick="addInventory()">Add</button>
+
+<input type="text" id="search" placeholder="Search...">
+
+<table border="1">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Batch</th>
+      <th>Qty</th>
+      <th>Price</th>
+      <th>Total</th>
+    </tr>
+  </thead>
+  <tbody id="inventoryTable"></tbody>
+</table>
+
+<script>
+
+// load products
+function loadProducts() {
+  $.get("/api/products", function(data) {
+    let options = "";
+    data.forEach(p => {
+      options += `<option value="${p.id}">${p.name}</option>`;
+    });
+    $("#product").html(options);
+  });
+}
+
+// load inventory
+function loadInventory() {
+  $.get("/api/inventory", function(data) {
+    renderTable(data);
+  });
+}
+
+function renderTable(data) {
+  let rows = "";
+  data.forEach(i => {
+    rows += `
+      <tr>
+        <td>${i.name}</td>
+        <td>${i.batch}</td>
+        <td>${i.quantity}</td>
+        <td>${i.price}</td>
+        <td>${i.total}</td>
+      </tr>
+    `;
+  });
+  $("#inventoryTable").html(rows);
+}
+
+// search
+$("#search").on("keyup", function() {
+  const val = $(this).val().toLowerCase();
+  $("#inventoryTable tr").filter(function() {
+    $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
+  });
+});
+
+// add inventory
+function addInventory() {
+  const product_id = $("#product").val();
+  const quantity = $("#quantity").val();
+  const price = $("#price").val();
+
+  $.ajax({
+    url: "/api/inventory",
+    method: "POST",
+    contentType: "application/json",
+    data: JSON.stringify({ product_id, quantity, price }),
+    success: function() {
+      loadInventory();
+    }
+  });
+}
+
+loadProducts();
+loadInventory();
+
+</script>
+
+</body>
+</html>

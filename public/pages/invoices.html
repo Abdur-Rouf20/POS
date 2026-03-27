@@ -1,0 +1,52 @@
+<h2>Invoices</h2>
+
+<table border="1">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Invoice No</th>
+      <th>Total</th>
+      <th>Due</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody id="invoiceTable"></tbody>
+</table>
+
+<div id="details"></div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+function loadInvoices() {
+  $.get("/api/invoice", function(data) {
+    let rows = "";
+    let print= window.open("/pages/print.html?id=" + id);
+    data.forEach(inv => {
+      rows += `
+        <tr>
+          <td>${inv.id}</td>
+          <td>${inv.invoice_no}</td>
+          <td>${inv.total}</td>
+          <td>${inv.due}</td>
+          <td><button onclick="view(${inv.id})">View</button></td>
+	  <td><button onclick="print">Print</button></td>
+        </tr>
+      `;
+    });
+    $("#invoiceTable").html(rows);
+  });
+}
+
+function view(id) {
+  $.get("/api/invoice/" + id, function(data) {
+    let html = "<h3>Details</h3>";
+    data.forEach(i => {
+      html += `<p>${i.name} - ${i.quantity} x ${i.price}</p>`;
+    });
+    $("#details").html(html);
+  });
+}
+
+loadInvoices();
+</script>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>POS</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+
+<h2>POS System</h2>
+
+<input type="text" id="searchProduct" placeholder="Search product">
+
+<select id="product"></select>
+<input type="number" id="qty" value="1">
+<input type="number" id="price">
+<button onclick="addItem()">Add</button>
+
+<table border="1">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Qty</th>
+      <th>Price</th>
+      <th>Total</th>
+      <th>X</th>
+    </tr>
+  </thead>
+  <tbody id="cart"></tbody>
+</table>
+
+<h3>Total: <span id="total">0</span></h3>
+<input type="number" id="discount" placeholder="Discount">
+<input type="number" id="paid" placeholder="Paid">
+
+<h3>Due: <span id="due">0</span></h3>
+
+<button onclick="createInvoice()">Create Invoice</button>
+
+<script>
+
+let cart = [];
+
+function loadProducts() {
+  $.get("/api/products", function(data) {
+    let options = "";
+    data.forEach(p => {
+      options += `<option value="${p.id}" data-price="${p.price}">${p.name}</option>`;
+    });
+    $("#product").html(options);
+  });
+}
+
+
+$("#product").change(function() {
+  const price = $("#product option:selected").data("price");
+  $("#price").val(price);
+});
+
+
+$("#searchProduct").on("keyup", function() {
+  const val = $(this).val().toLowerCase();
+
+  $("#product option").filter(function() {
+    $(this).toggle($(this).text().toLowerCase().includes(val));
+  });
+});
+
+function addItem() {
+  const id = $("#product").val();
+  const name = $("#product option:selected").text();
+  const qty = parseInt($("#qty").val());
+  const price = parseFloat($("#price").val());
+
+  const total = qty * price;
+
+  cart.push({ id, name, qty, price, total });
+
+  renderCart();
+}
+
+function renderCart() {
+  let rows = "";
+  let total = 0;
+
+  cart.forEach((item, index) => {
+    total += item.total;
+
+    rows += `
+      <tr>
+        <td>${item.name}</td>
+        <td>
+  	<button onclick="changeQty(${index}, -1)">-</button>
+ 	    ${item.qty}
+  	<button onclick="changeQty(${index}, 1)">+</button> </td>
+        <td>${item.price}</td>
+        <td>${item.total}</td>
+        <td><button onclick="removeItem(${index})">X</button></td>
+      </tr>
+    `;
+  });
+
+  $("#cart").html(rows);
+  $("#total").text(total);
+  calculateDue();
+}
+
+function removeItem(i) {
+  cart.splice(i, 1);
+  renderCart();
+}
+
+function calculateDue() {
+  const total = parseFloat($("#total").text());
+  const discount = parseFloat($("#discount").val()) || 0;
+  const paid = parseFloat($("#paid").val()) || 0;
+
+  const due = total - discount - paid;
+  $("#due").text(due);
+}
+
+$("#discount, #paid").on("input", calculateDue);
+
+function createInvoice() {
+
+  if (cart.length === 0) {
+    alert("Cart is empty!");
+    return;
+  }
+
+  const payload = {
+    items: cart,
+    total: parseFloat($("#total").text()) || 0,
+    discount: parseFloat($("#discount").val()) || 0,
+    paid: parseFloat($("#paid").val()) || 0
+  };
+
+  console.log("Sending:", payload); // DEBUG
+
+  $.ajax({
+    url: "/api/invoice",
+    method: "POST",
+    contentType: "application/json",
+    data: JSON.stringify(payload),
+    success: function(res) {
+      alert("Invoice created: " + res.invoice_no);
+      cart = [];
+      renderCart();
+    },
+    error: function(err) {
+      console.error(err);
+      alert("Error creating invoice");
+    }
+  });
+}
+
+loadProducts();
+
+function changeQty(i, delta) {
+  cart[i].qty += delta;
+
+  if (cart[i].qty <= 0) {
+    cart.splice(i, 1);
+  } else {
+    cart[i].total = cart[i].qty * cart[i].price;
+  }
+
+  renderCart();
+}
+</script>
+
+</body>
+</html>
+
